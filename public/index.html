@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motor de Busca em Documentos</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-light: #eef2ff;
+      --success: #16a34a;
+      --success-light: #f0fdf4;
+      --error: #dc2626;
+      --error-light: #fef2f2;
+      --warning: #d97706;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --text-light: #94a3b8;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    .container { max-width: 760px; margin: 0 auto; }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: -0.5px;
+    }
+    header p {
+      margin-top: 6px;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group:last-child { margin-bottom: 0; }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: var(--card);
+      transition: border-color 0.15s, box-shadow 0.15s;
+      outline: none;
+    }
+    input[type="text"]:focus,
+    select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79,70,229,0.12);
+    }
+
+    .file-drop {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .file-drop:hover, .file-drop.drag-over {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .file-drop input { display: none; }
+    .file-drop .icon { font-size: 2rem; margin-bottom: 8px; }
+    .file-drop .label { font-size: 0.9rem; color: var(--text-muted); }
+    .file-drop .label strong { color: var(--primary); }
+    .file-name {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--success);
+      display: none;
+    }
+    .file-name.visible { display: block; }
+
+    .algo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .algo-option { display: none; }
+    .algo-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 14px 8px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 500;
+      text-align: center;
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+    .algo-label .tag {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--text-light);
+      font-weight: 600;
+    }
+    .algo-option:checked + .algo-label {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .algo-option:checked + .algo-label .tag {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled { background: var(--text-light); cursor: not-allowed; }
+
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #results { display: none; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .badge.found { background: var(--success-light); color: var(--success); }
+    .badge.not-found { background: var(--error-light); color: var(--error); }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (min-width: 500px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 14px 12px;
+      text-align: center;
+    }
+    .stat-box .val {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.2;
+    }
+    .stat-box .key {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .positions-section { margin-top: 4px; }
+    .positions-section h3 {
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .positions-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 160px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+    .pos-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      background: var(--primary-light);
+      color: var(--primary);
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .pos-more {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 3px 10px;
+    }
+
+    .error-box {
+      background: var(--error-light);
+      border: 1px solid #fca5a5;
+      color: var(--error);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .error-box.visible { display: block; }
+
+    .algo-chip {
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--primary-light);
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Motor de Busca em Documentos</h1>
+      <p>Busca de substrings com algoritmos Naive, Rabin-Karp e KMP</p>
+    </header>
+
+    <!-- upload do arquivo -->
+    <div class="card">
+      <div class="card-title">1 — Documento TXT</div>
+      <div class="file-drop" id="fileDrop">
+        <input type="file" id="fileInput" accept=".txt,text/plain" />
+        <div class="icon">📄</div>
+        <div class="label">
+          <strong>Clique para escolher</strong> ou arraste um arquivo TXT aqui
+        </div>
+        <div class="file-name" id="fileName"></div>
+      </div>
+    </div>
+
+    <!-- seleção do algoritmo -->
+    <div class="card">
+      <div class="card-title">2 — Algoritmo de Busca</div>
+      <div class="algo-grid">
+        <div>
+          <input class="algo-option" type="radio" name="algoritmo" id="algoNaive" value="naive" checked />
+          <label class="algo-label" for="algoNaive">
+            Força Bruta
+            <span class="tag">O(N·M)</span>
+          </label>
+        </div>
+        <div>
+          <input class="algo-option" type="radio" name="algoritmo" id="algoRK" value="rabin-karp" />
+          <label class="algo-label" for="algoRK">
+            Rabin-Karp
+            <span class="tag">O(N+M)</span>
+          </label>
+        </div>
+        <div>
+          <input class="algo-option" type="radio" name="algoritmo" id="algoKMP" value="kmp" />
+          <label class="algo-label" for="algoKMP">
+            KMP
+            <span class="tag">O(N+M)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- campo de busca -->
+    <div class="card">
+      <div class="card-title">3 — Termo de Busca</div>
+      <div class="form-group">
+        <label for="searchTerm">Palavra ou trecho a pesquisar</label>
+        <input type="text" id="searchTerm" placeholder="Digite o termo..." autocomplete="off" />
+      </div>
+      <button class="btn" id="searchBtn" onclick="runSearch()">
+        Pesquisar
+      </button>
+    </div>
+
+    <!-- erro -->
+    <div class="error-box" id="errorBox"></div>
+
+    <!-- resultados -->
+    <div class="card" id="results">
+      <div class="card-title">Resultado</div>
+      <div class="result-header">
+        <span class="badge" id="foundBadge"></span>
+        <span class="algo-chip" id="algoChip"></span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="val" id="statOcorrencias">—</div>
+          <div class="key">Ocorrências</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statTempo">—</div>
+          <div class="key">Tempo (ms)</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statN">—</div>
+          <div class="key">N (texto)</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statM">—</div>
+          <div class="key">M (padrão)</div>
+        </div>
+      </div>
+      <div class="positions-section" id="positionsSection">
+        <h3>Posições (índices)</h3>
+        <div class="positions-wrap" id="positionsWrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const fileDrop = document.getElementById('fileDrop');
+    const fileNameEl = document.getElementById('fileName');
+
+    fileDrop.addEventListener('click', () => fileInput.click());
+    fileDrop.addEventListener('dragover', e => { e.preventDefault(); fileDrop.classList.add('drag-over'); });
+    fileDrop.addEventListener('dragleave', () => fileDrop.classList.remove('drag-over'));
+    fileDrop.addEventListener('drop', e => {
+      e.preventDefault();
+      fileDrop.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) setFile(file);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) setFile(fileInput.files[0]);
+    });
+
+    function setFile(file) {
+      fileInput._file = file;
+      fileNameEl.textContent = `✓ ${file.name} (${formatBytes(file.size)})`;
+      fileNameEl.classList.add('visible');
+    }
+
+    function formatBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+      return (b / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function formatNum(n) {
+      return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M'
+           : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k'
+           : String(n);
+    }
+
+    async function runSearch() {
+      const btn = document.getElementById('searchBtn');
+      const errorBox = document.getElementById('errorBox');
+      const results = document.getElementById('results');
+
+      errorBox.classList.remove('visible');
+      results.style.display = 'none';
+
+      const file = fileInput._file || fileInput.files[0];
+      const term = document.getElementById('searchTerm').value.trim();
+      const algo = document.querySelector('input[name="algoritmo"]:checked').value;
+
+      if (!file) { showError('Por favor, selecione um arquivo TXT.'); return; }
+      if (!term) { showError('Por favor, digite um termo de busca.'); return; }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Pesquisando…';
+
+      const form = new FormData();
+      form.append('arquivo', file);
+      form.append('algoritmo', algo);
+      form.append('padrao', term);
+
+      try {
+        const res = await fetch('/api/search', { method: 'POST', body: form });
+        const data = await res.json();
+
+        if (!res.ok) { showError(data.error || 'Erro desconhecido.'); return; }
+
+        renderResults(data);
+      } catch (e) {
+        showError('Falha na comunicação com o servidor: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Pesquisar';
+      }
+    }
+
+    function renderResults(data) {
+      const algoLabels = { naive: 'Força Bruta', 'rabin-karp': 'Rabin-Karp', kmp: 'KMP' };
+
+      document.getElementById('foundBadge').textContent = data.encontrado ? 'Encontrado' : 'Não encontrado';
+      document.getElementById('foundBadge').className = 'badge ' + (data.encontrado ? 'found' : 'not-found');
+      document.getElementById('algoChip').textContent = algoLabels[data.algoritmo] || data.algoritmo;
+
+      document.getElementById('statOcorrencias').textContent = data.ocorrencias.toLocaleString('pt-BR');
+      document.getElementById('statTempo').textContent = data.tempoMs.toFixed(4);
+      document.getElementById('statN').textContent = formatNum(data.N);
+      document.getElementById('statM').textContent = data.M;
+
+      const wrap = document.getElementById('positionsWrap');
+      wrap.innerHTML = '';
+      const section = document.getElementById('positionsSection');
+
+      if (data.posicoes.length === 0) {
+        section.style.display = 'none';
+      } else {
+        section.style.display = 'block';
+        const shown = data.posicoes.slice(0, 100);
+        shown.forEach(p => {
+          const pill = document.createElement('span');
+          pill.className = 'pos-pill';
+          pill.textContent = p;
+          wrap.appendChild(pill);
+        });
+        if (data.ocorrencias > 100) {
+          const more = document.createElement('span');
+          more.className = 'pos-more';
+          more.textContent = `… +${(data.ocorrencias - 100).toLocaleString('pt-BR')} mais`;
+          wrap.appendChild(more);
+        }
+      }
+
+      const results = document.getElementById('results');
+      results.style.display = 'block';
+      results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.classList.add('visible');
+    }
+
+    document.getElementById('searchTerm').addEventListener('keydown', e => {
+      if (e.key === 'Enter') runSearch();
+    });
+  </script>
+</body>
+</html>
