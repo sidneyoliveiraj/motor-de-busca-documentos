@@ -1,4 +1,4 @@
-# Motor de Busca em Documentos
+# Motor de Busca em Documentos 8-D
 
 Trabalho prático de Algoritmos Avançados. A ideia é uma aplicação web onde você faz upload de um TXT, escolhe o algoritmo e pesquisa um termo. Mostra se encontrou, quantas vezes, em quais posições, o tempo em ms e os tamanhos N e M.
 
